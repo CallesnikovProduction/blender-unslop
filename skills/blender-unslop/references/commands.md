@@ -1,0 +1,47 @@
+# Local workflow
+
+From the installed skill directory, use Python 3.11+ (`hashlib.file_digest`). On Windows the launcher may be `py -3`. Inspect the bundled helpers before running them. No network, third-party Python module or add-on is required. Blender is optional for static source and PNG checks.
+
+```sh
+python3 scripts/unslop.py capabilities
+python3 scripts/unslop.py review-python build_scene.py
+python3 scripts/unslop.py --threads 2 --timeout 60 inspect setup.blend --object Pillar --frame 24
+```
+
+Use `--blender PATH` **before** the subcommand for a trusted binary. Timeout (1–600 seconds per Blender invocation) and threads (1–16) go there too. Match the production Blender build; do not assume that a newer build round-trips an older project. A missing executable leaves the AST, PNG checks and expert procedures usable. Discoverable host `bpy` is not a successful import; the background handshake exercises embedded `bpy` independently.
+
+**Static review.** Parses up to 1 MiB without importing or executing the input. Selected call patterns receive line numbers and a follow-up test. Resolve dynamic dispatch, handlers and multi-file imports separately. Syntax errors exit 1. An advisory signal exits 0 with `status=REVIEW`; a clean parse is not permission to execute.
+
+**Inspect.** Factory startup, background process, auto-execution disabled. Repeat `--object` to focus the measurement. With no selection, inspect the active scene’s objects. Output includes owners, world matrices, evaluated bounds, source/evaluated mesh fingerprints, modifier order, UV/attribute inventory and boundary/winding counts. Three-axis world AABB overlap is a broad-phase **candidate**, not contact. Exact penetration, render-time modifiers, UV coordinates, shader graphs, animation curves, simulations and linked-file contents are outside this fingerprint. No arbitrary script or expression can be supplied. Blender is a native parser; the launcher passes a short OS/graphics/locale environment allowlist rather than forwarding the host environment. The native process retains host filesystem/process privileges; this is **not a sandbox**. Open trusted files only, or use an externally isolated environment; if neither is available, stop at static evidence.
+
+**Budget.** One probe checks one frame and never renders. Default two threads, 90 seconds per Blender subprocess; copy/reopen uses several. Maximum scene 512 MiB, 128 selected objects, 16,384 inventoried objects, 750,000 vertex/edge/loop elements per mesh and three million in a snapshot. These bounds apply after Blender loads/evaluates data; they are **not OS memory limits**. A heavy modifier can exhaust memory sooner. For an unknown cost use a proxy or an appropriately isolated worker with an OS cap. Excess scope is refused rather than silently sampled.
+
+**Observe a change.** Save JSON in an empty job directory; shell redirection can overwrite files. Compare requires matching scene, frame, Blender version and object set. After creation or deletion, declare a different review scope. An identical geometry digest does not imply identical appearance.
+
+```sh
+python3 scripts/unslop.py inspect base.blend --object Left --object Right > before.json
+python3 scripts/unslop.py inspect candidate.blend --object Left --object Right > after.json
+python3 scripts/unslop.py compare before.json after.json
+```
+
+**One executable remedy.** Making a mesh single-user is correct only when edits should *not* propagate to other owners. Generate a plan; review revision, target, owners, write set, unknowns and rollback. With permission:
+
+```sh
+python3 scripts/unslop.py plan-isolate base.blend --object Left > plan.json
+python3 scripts/unslop.py isolate-mesh base.blend --plan plan.json --output local-copy.blend --approve
+```
+
+Planning requires a local shared mesh. Execution additionally requires one local scene, no library links or overrides, no unlinked objects, no animated mesh data or shape keys on the target, and understood mesh users. Stage beside the source, retain relative file bases, bind only the target to a new local mesh. Reopen separately; verify the original digest, exact owner split, geometry and remaining measured state before publishing the new file. The filesystem must support hard links for exclusive publication. Stale plans, existing outputs and already-local targets are refused. Keep/reopen the original to roll back; no source is deleted. Other repair paths are bounded expert procedures, not hidden automatic edits.
+
+**Verify a frame.** Record the expected binding *when the trusted render job produces its output*, not from the suspect PNG during verification:
+
+```sh
+python3 scripts/unslop.py record-frame frame0024.png --scene shot.blend --frame 24 > expected.json
+python3 scripts/unslop.py check-frame frame0024.png --scene shot.blend --frame 24 --manifest expected.json
+```
+
+Compare PNG integrity, decompressed scanlines, frame, dimensions and hashes against the declared binding. Accept either the record-frame envelope or its five-field data object. The manifest records an operator-declared association. Its five fields do not cover render overrides, linked assets, caches or job-specific settings; a digest does not prove who rendered the pixels. Retain the job ID, camera, settings, dependencies and log. PNG only, noninterlaced, ≤16 MP, ≤64 MiB decoded; select an approved external decoder for other formats. For a sequence compare expected frame numbers against the job range and verify *all* deliverables; report sampling separately.
+
+**Result.** JSON stdout, human-readable `--help`. Exit 0: completed measurement, plan or review (possibly PARTIAL/REVIEW). Exit 1: check failed. Exit 2: blocked, invalid input, unavailable runtime or timeout. Read the scope, findings and limits; zero is not visual acceptance. A crashed worker is not a clean result.
+
+**Expert evidence.** `python3 scripts/unslop.py verify-case examples/ownership/case.json` demonstrates the case checker. See [acceptance](acceptance.md) before interpreting the result.

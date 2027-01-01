@@ -1,0 +1,129 @@
+{
+  "case_id": "two-local-mesh-owners",
+  "class_id": "BU-14",
+  "intent": "Allow independent edits to Source without changing Neighbor.",
+  "target": "Source.data",
+  "cause": "Both objects bind to the same local mesh ID in the baseline.",
+  "rollback": "Reopen the unchanged baseline.",
+  "allowed_paths": [
+    [
+      "objects",
+      "Neighbor",
+      "owners"
+    ],
+    [
+      "objects",
+      "Source",
+      "data"
+    ],
+    [
+      "objects",
+      "Source",
+      "owners"
+    ]
+  ],
+  "protected_paths": [
+    [
+      "objects",
+      "Neighbor",
+      "data"
+    ],
+    [
+      "objects",
+      "Source",
+      "original"
+    ],
+    [
+      "objects",
+      "Neighbor",
+      "original"
+    ]
+  ],
+  "visual_required": false,
+  "changes": [
+    {
+      "path": [
+        "objects",
+        "Neighbor",
+        "owners"
+      ],
+      "before": [
+        "Neighbor",
+        "Source"
+      ],
+      "after": [
+        "Neighbor"
+      ]
+    },
+    {
+      "path": [
+        "objects",
+        "Source",
+        "data"
+      ],
+      "before": "Cube",
+      "after": "Cube.001"
+    },
+    {
+      "path": [
+        "objects",
+        "Source",
+        "owners"
+      ],
+      "before": [
+        "Neighbor",
+        "Source"
+      ],
+      "after": [
+        "Source"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "before",
+      "file": "before.json",
+      "sha256": "d441e35e8af3395bb3a06902b831771095c946ff4bf7bb69ca4b434756fa66cc"
+    },
+    {
+      "id": "after",
+      "file": "after.json",
+      "sha256": "e0cd99ad28b3570016f0542d4c3d01c9cb96a234dbda40d8e122de86b6016d25"
+    }
+  ],
+  "checks": [
+    {
+      "role": "before",
+      "result": "FAIL",
+      "note": "Source and Neighbor share the same Cube data ID.",
+      "evidence": [
+        "before"
+      ]
+    },
+    {
+      "role": "cause",
+      "result": "PASS",
+      "note": "The object-to-mesh owner table identifies both consumers.",
+      "evidence": [
+        "before"
+      ]
+    },
+    {
+      "role": "after",
+      "result": "PASS",
+      "note": "The reopened Source and Neighbor bind separate local IDs.",
+      "evidence": [
+        "after"
+      ]
+    },
+    {
+      "role": "guard",
+      "result": "PASS",
+      "note": "The non-target mesh ID and both original and evaluated geometry digests are unchanged.",
+      "evidence": [
+        "before",
+        "after"
+      ]
+    }
+  ]
+}

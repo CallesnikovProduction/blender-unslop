@@ -1,0 +1,741 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Blender Unslop command outputs",
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "required": [
+        "kind",
+        "location",
+        "observation",
+        "confidence"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observation": {},
+        "confidence": {
+          "enum": [
+            "measured",
+            "heuristic",
+            "expert",
+            "unknown"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "class_id",
+        "status",
+        "evidence",
+        "next"
+      ],
+      "properties": {
+        "class_id": {
+          "type": "string",
+          "pattern": "^BU-(0[1-9]|1[0-9]|20)$"
+        },
+        "status": {
+          "enum": [
+            "OBSERVED",
+            "SUSPECTED",
+            "CONFIRMED",
+            "REJECTED",
+            "HOLD",
+            "REGRESSION_DETECTED"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          },
+          "minItems": 1
+        },
+        "next": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "path",
+        "before",
+        "after"
+      ],
+      "properties": {
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "before": {},
+        "after": {}
+      },
+      "additionalProperties": false
+    },
+    "geometry": {
+      "type": "object",
+      "required": [
+        "vertices",
+        "edges",
+        "faces",
+        "boundary_edges",
+        "loose_edges",
+        "overused_edges",
+        "same_winding_pairs",
+        "geometry_sha256",
+        "uv_names",
+        "attributes"
+      ],
+      "properties": {
+        "vertices": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "faces": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_edges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "loose_edges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "overused_edges": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "same_winding_pairs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "geometry_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "uv_names": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "attributes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "object": {
+      "type": "object",
+      "required": [
+        "type",
+        "parent",
+        "data",
+        "matrix_world",
+        "world_bounds",
+        "hide_render",
+        "collections",
+        "modifiers",
+        "materials"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "data": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "matrix_world": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 16,
+          "maxItems": 16
+        },
+        "world_bounds": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "hide_render": {
+          "type": "boolean"
+        },
+        "collections": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "modifiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type",
+              "viewport",
+              "render"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "viewport": {
+                "type": "boolean"
+              },
+              "render": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "library_linked": {
+          "type": "boolean"
+        },
+        "original": {
+          "$ref": "#/$defs/geometry"
+        },
+        "evaluated": {
+          "$ref": "#/$defs/geometry"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "MESH"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "owners",
+              "library_linked",
+              "original",
+              "evaluated"
+            ]
+          }
+        }
+      ]
+    },
+    "snapshot": {
+      "type": "object",
+      "required": [
+        "blender",
+        "scene",
+        "frame",
+        "engine",
+        "resolution",
+        "camera",
+        "scene_range",
+        "world",
+        "view_transform",
+        "unit_system",
+        "unit_scale",
+        "objects",
+        "aabb_candidates",
+        "source_sha256"
+      ],
+      "properties": {
+        "blender": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scene": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame": {
+          "type": "integer"
+        },
+        "engine": {
+          "type": "string",
+          "minLength": 1
+        },
+        "resolution": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "camera": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scene_range": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "world": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "view_transform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_system": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_scale": {
+          "type": "number"
+        },
+        "objects": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 128,
+          "additionalProperties": {
+            "$ref": "#/$defs/object"
+          }
+        },
+        "aabb_candidates": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "change_plan": {
+      "type": "object",
+      "required": [
+        "kind",
+        "action",
+        "source_sha256",
+        "scene",
+        "frame",
+        "target",
+        "old_data",
+        "owners",
+        "write_set",
+        "preserve",
+        "allowed",
+        "unknown",
+        "accept",
+        "rollback"
+      ],
+      "properties": {
+        "kind": {
+          "const": "remediation_plan"
+        },
+        "action": {
+          "const": "make_mesh_single_user"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "scene": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame": {
+          "type": "integer"
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "old_data": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 2
+        },
+        "write_set": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "minItems": 1
+        },
+        "preserve": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allowed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "unknown": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "accept": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "rollback": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "delta": {
+      "type": "object",
+      "required": [
+        "before_sha256",
+        "after_sha256",
+        "changes"
+      ],
+      "properties": {
+        "before_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "after_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "regression": {
+      "type": "object",
+      "required": [
+        "operation",
+        "original_sha256",
+        "candidate_sha256",
+        "changes",
+        "technical",
+        "visual",
+        "source_unchanged"
+      ],
+      "properties": {
+        "operation": {
+          "const": "make_mesh_single_user"
+        },
+        "original_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "candidate_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        },
+        "technical": {
+          "const": "PASS"
+        },
+        "visual": {
+          "const": "NOT_VERIFIED"
+        },
+        "source_unchanged": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "binding": {
+      "type": "object",
+      "required": [
+        "scene_sha256",
+        "image_sha256",
+        "frame",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "scene_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "image_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "frame": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "audit": {
+      "type": "object",
+      "required": [
+        "kind",
+        "status",
+        "tool",
+        "scope",
+        "data",
+        "findings",
+        "limits"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "capabilities",
+            "source_review",
+            "snapshot",
+            "delta",
+            "regression_verdict",
+            "frame_binding",
+            "frame_check",
+            "error",
+            "case_verdict"
+          ]
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "REVIEW",
+            "FAIL",
+            "PARTIAL",
+            "BLOCKED",
+            "RECORDED",
+            "NOT_VERIFIED",
+            "UNAVAILABLE"
+          ]
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "data": {
+          "type": "object"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "snapshot"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/snapshot"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "delta"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/delta"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "regression_verdict"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/regression"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "frame_binding"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/binding"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/audit"
+    },
+    {
+      "$ref": "#/$defs/change_plan"
+    }
+  ]
+}
