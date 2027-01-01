@@ -1,0 +1,25 @@
+{
+  "frame": 1,
+  "source_sha256": "3ba89aac1aa1c771029dc23c7a8de61119a4869b2f71a8a3763ea10f6865df8b",
+  "blender": "4.3.2",
+  "objects": {
+    "Neighbor": {
+      "data": "Cube",
+      "owners": [
+        "Neighbor",
+        "Source"
+      ],
+      "original_geometry": "98a1d8626e917faf330e3072fc00526326628399faf93c4adb3709df7eae0f33",
+      "evaluated_geometry": "98a1d8626e917faf330e3072fc00526326628399faf93c4adb3709df7eae0f33"
+    },
+    "Source": {
+      "data": "Cube",
+      "owners": [
+        "Neighbor",
+        "Source"
+      ],
+      "original_geometry": "98a1d8626e917faf330e3072fc00526326628399faf93c4adb3709df7eae0f33",
+      "evaluated_geometry": "e36e58b7cf1be8077e1635b09c4de4ef28eb32938cc2fd217d5787eb244add84"
+    }
+  }
+}
