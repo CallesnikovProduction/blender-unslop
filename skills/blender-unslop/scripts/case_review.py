@@ -39,7 +39,8 @@ def verify_case(file):
     seen={k:[] for k in roles}
     for check in c["checks"]:
         need(type(check) is dict and set(check)=={"role","result","note","evidence"},"invalid check fields")
-        need(check["role"] in roles and check["result"] in ("PASS","FAIL","NOT_VERIFIED"),"invalid check role or result")
+        need(check["role"] in roles and check["result"] in ("PASS","FAIL","NOT_VERIFIED","NO_GAIN"),"invalid check role or result")
+        need(check["result"]!="NO_GAIN" or check["role"]=="visual","NO_GAIN is a visual observation only")
         need(type(check["note"]) is str and check["note"].strip(),"missing observation")
         ids=check["evidence"];need(isinstance(ids,list) and all(i in files for i in ids),"unknown evidence ID")
         need(check["result"]=="NOT_VERIFIED" or ids,"verified checks require evidence")
@@ -61,6 +62,7 @@ def verify_case(file):
     before_d={by_id[i] for i in imagesets['before']}; after_d={by_id[i] for i in imagesets['after']}
     if not before_d or not (after_d-before_d):missing.append("distinct_after_evidence")
     if not c["changes"]: missing.append("measured_delta")
+    if any(ch["result"]=="NO_GAIN" for ch in seen["visual"]): missing.append("visual_benefit")
     state="REGRESSION_DETECTED" if regression else "HOLD" if missing else "EVIDENCE_COMPLETE"
     status="FAIL" if regression else "PARTIAL" if missing else "PASS"
     return report("case_verdict",status,"case.ledger",c["case_id"],

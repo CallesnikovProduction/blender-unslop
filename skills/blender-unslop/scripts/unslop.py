@@ -43,8 +43,11 @@ def parser():
     s=sub.add_parser("verify-case",help="verify evidence and preservation in an expert case ledger");s.add_argument("file")
     sub.add_parser("capabilities",help="discover available local checks")
     s=sub.add_parser("review-python",help="parse a .py file without executing or importing it");s.add_argument("file")
-    s=sub.add_parser("inspect",help="read current scene at one frame");s.add_argument("file")
+    s=sub.add_parser("inspect",help="read one scene and view layer at one frame");s.add_argument("file")
     s.add_argument("--object",action="append",default=[]);s.add_argument("--frame",type=int)
+    s.add_argument("--scene",help="exact scene name (default: saved context)")
+    s.add_argument("--view-layer",help="exact view layer in that scene")
+    s.add_argument("--node-cost",action="store_true",help="inspect direct GN volume dimensions and parent-scoped instance types (no render)")
     s=sub.add_parser("compare",help="compare two scope-matched snapshot reports");s.add_argument("before");s.add_argument("after")
     s=sub.add_parser("plan-isolate",help="draft a source-bound single-user mesh plan");s.add_argument("file");s.add_argument("--object",required=True)
     s=sub.add_parser("isolate-mesh",help="carry out the exact reviewed plan on a new sibling copy")
@@ -52,6 +55,7 @@ def parser():
     for cmd in ("record-frame","check-frame"):
         s=sub.add_parser(cmd,help="bind or verify a PNG against a scene revision and frame")
         s.add_argument("image");s.add_argument("--scene",required=True);s.add_argument("--frame",required=True,type=int)
+        s.add_argument("--producer-state",help="state captured at render time (record), or an independently expected state (check)")
         if cmd=="check-frame": s.add_argument("--manifest",required=True)
     return p
 
