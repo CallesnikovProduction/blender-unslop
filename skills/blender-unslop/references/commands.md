@@ -45,3 +45,12 @@ Compare PNG integrity, decompressed scanlines, frame, dimensions and hashes agai
 **Result.** JSON stdout, human-readable `--help`. Exit 0: completed measurement, plan or review (possibly PARTIAL/REVIEW). Exit 1: check failed. Exit 2: blocked, invalid input, unavailable runtime or timeout. Read the scope, findings and limits; zero is not visual acceptance. A crashed worker is not a clean result.
 
 **Expert evidence.** `python3 scripts/unslop.py verify-case examples/ownership/case.json` demonstrates the case checker. See [acceptance](acceptance.md) before interpreting the result.
+
+**In-memory render overrides.** The five-field PNG receipt stays available. For a job where the same saved frame can render in different poses, import the bundled `scripts/producer_state.py` into your trusted producer. After applying overrides and before rendering that scene/layer, call `capture_state(source_sha256=verified_source_digest, controls=["Head"])`; supply actual objects with shape keys, or an empty list if none need coverage. Write the returned dictionary as JSON next to the render job. It captures evaluated camera/light transforms, selected render settings and named morph values. Keep a separately approved expected state; collect it from the intended setup, **not** by copying the suspect job's sidecar.
+
+```sh
+python3 scripts/unslop.py record-frame shot.png --scene shot.blend --frame 24 --producer-state actual.json > receipt.json
+python3 scripts/unslop.py check-frame shot.png --scene shot.blend --frame 24 --manifest receipt.json --producer-state expected.json
+```
+
+The verifier compares state content independent of JSON formatting. A state-bound receipt cannot silently fall back to a byte-only check. The witness is supplied by the producer, not authenticated provenance. Non-selected controls, shader graphs, compositor, external caches, render-time handlers and engine-specific overrides can still change pixels. Add job-specific evidence and visual review where they matter.

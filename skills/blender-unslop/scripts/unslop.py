@@ -54,6 +54,7 @@ def parser():
     for cmd in ("record-frame","check-frame"):
         s=sub.add_parser(cmd,help="bind or verify a PNG against a scene revision and frame")
         s.add_argument("image");s.add_argument("--scene",required=True);s.add_argument("--frame",required=True,type=int)
+        s.add_argument("--producer-state",help="state captured at render time (record), or an independently expected state (check)")
         if cmd=="check-frame": s.add_argument("--manifest",required=True)
     return p
 

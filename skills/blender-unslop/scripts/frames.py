@@ -1,5 +1,8 @@
 """Bounded validation of actual PNG pixels and caller-supplied job identity."""
 import binascii
+import hashlib
+import json
+import math
 import struct
 import zlib
 from pathlib import Path
@@ -86,6 +89,37 @@ def binding(img,scene,frame):
     return {"scene_sha256":digest(s),"frame":frame,"image_sha256":first,"width":w,"height":h}
 
 
+def state_binding(path, binding):
+    """Bind canonical producer state; never execute or use it to drive Blender."""
+    state = read_json(regular(path, 2 << 20, ".json"))
+    def text(v): return isinstance(v, str) and bool(v)
+    def scalar(v): return type(v) in (float,int) and math.isfinite(v)
+    def matrix(v): return isinstance(v, list) and len(v)==16 and all(scalar(x) for x in v)
+    if (not isinstance(state, dict) or state.get("format")!="blender-unslop.producer-state/1"
+            or state.get("source_sha256")!=binding["scene_sha256"]
+            or type(state.get("frame")) is not int or state["frame"]!=binding["frame"]
+            or not all(text(state.get(k)) for k in ("scene","view_layer","blender","build"))
+            or not scalar(state.get("subframe")) or not 0 <= state["subframe"] < 1):
+        raise Blocked("producer state is malformed or belongs to another revision/frame")
+    camera = state.get("camera")
+    if not isinstance(camera, dict) or not text(camera.get("name")) or not matrix(camera.get("matrix_world")):
+        raise Blocked("missing producer camera witness")
+    lights = state.get("lights")
+    if not isinstance(lights, dict) or any(not text(k) or not isinstance(v, dict) or
+            not matrix(v.get("matrix_world")) or not scalar(v.get("energy")) for k,v in lights.items()):
+        raise Blocked("invalid producer light witness")
+    settings = state.get("settings")
+    if not isinstance(settings, dict) or not text(settings.get("engine")) or not isinstance(settings.get("resolution"),list) or len(settings["resolution"])!=3 or not all(type(x) is int and x>0 for x in settings["resolution"]):
+        raise Blocked("missing producer output settings")
+    controls = state.get("shape_controls")
+    if not isinstance(controls, dict) or any(not text(k) or not isinstance(v, dict) or
+            not isinstance(v.get("values"), dict) or not v["values"] or
+            not all(text(n) and scalar(f) for n,f in v["values"].items()) for k,v in controls.items()):
+        raise Blocked("invalid producer control witness")
+    encoded = json.dumps(state, ensure_ascii=False, sort_keys=True, separators=(",",":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
 def frame_cmd(args):
     try:
         actual=binding(args.image,args.scene,args.frame)
@@ -93,13 +127,17 @@ def frame_cmd(args):
         if isinstance(e,Blocked): raise
         return report("frame_check","FAIL","png.zlib",Path(args.image).name,{},[
             finding("BU-13","CONFIRMED","image",str(e),"Regenerate or recover the corrupt frame.")],LIMITS)
+    if args.producer_state:
+        actual["producer_state_sha256"] = state_binding(args.producer_state,actual)
     if args.command=="record-frame":
         return report("frame_binding","RECORDED","png.zlib+sha256",Path(args.image).name,actual,limits=LIMITS)
     manifest=read_json(args.manifest)
     if isinstance(manifest,dict) and manifest.get("kind")=="frame_binding": manifest=manifest.get("data")
     if not isinstance(manifest,dict) or any(type(manifest.get(k))!=type(v) for k,v in actual.items()):
         raise Blocked("manifest must contain frame, width, height, scene_sha256 and image_sha256")
-    for k in ("scene_sha256","image_sha256"):
+    if ("producer_state_sha256" in manifest) != bool(args.producer_state):
+        raise Blocked("producer-bound manifest and an independently expected --producer-state are both required; do not downgrade")
+    for k in ("scene_sha256","image_sha256") + (("producer_state_sha256",) if args.producer_state else ()):
         if len(manifest[k])!=64 or any(c not in "0123456789abcdef" for c in manifest[k]): raise Blocked("malformed SHA-256 in manifest")
     mismatch=[k for k,v in actual.items() if manifest[k]!=v]
     return report("frame_check","FAIL" if mismatch else "PASS","png.zlib+sha256",Path(args.image).name,actual,
