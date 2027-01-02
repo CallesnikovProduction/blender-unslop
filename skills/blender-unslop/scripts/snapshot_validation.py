@@ -18,6 +18,8 @@ def validate_snapshot(d):
     require(sha(d['source_sha256']) and all(text(d[k]) for k in ('blender','scene','engine','view_transform','unit_system')))
     require(type(d['frame']) is int and integers(d['scene_range'],2) and integers(d['resolution'],3))
     require(all(d[k] is None or text(d[k]) for k in ('world','camera')) and num(d['unit_scale']))
+    if "view_layer" in d or "depsgraph_mode" in d:
+        require(text(d.get("view_layer")) and d.get("depsgraph_mode") == "VIEWPORT")
     objs=d['objects'];require(type(objs) is dict and 0<len(objs)<=128)
     require(type(d['aabb_candidates']) is list and all(seq(p) and len(p)==2 and all(n in objs for n in p) for p in d['aabb_candidates']))
     for name,o in objs.items():
@@ -27,6 +29,17 @@ def validate_snapshot(d):
         bounds=o['world_bounds'];require(bounds is None or (type(bounds) is list and len(bounds)==2 and all(vec(v,3) for v in bounds)))
         require(type(o['materials']) is list and all(x is None or text(x) for x in o['materials']))
         require(type(o['modifiers']) is list and all(type(m) is dict and text(m.get("name")) and text(m.get("type")) and all(type(m.get(k)) is bool for k in ('viewport','render')) for m in o['modifiers']))
+        if o['type']=='CURVES' and ("view_layer" in d or "curves_original" in o or "curves_evaluated" in o):
+            require(seq(o.get("owners")) and name in o["owners"])
+            for key in ("curves_original","curves_evaluated"):
+                c = o.get(key); require(type(c) is dict and sha(c.get("offsets_sha256")))
+                require(all(type(c.get(f)) is int and c[f]>=0 for f in ("points","curves")))
+                attrs = c.get("attributes"); unknown = c.get("unmeasured")
+                require(type(attrs) is dict and seq(unknown) and set(unknown)<=set(attrs))
+                for attr,a in attrs.items():
+                    require(text(attr) and type(a) is dict and text(a.get("domain")) and text(a.get("type")))
+                    require(type(a.get("count")) is int and a["count"]>=0)
+                    require((attr in unknown and "sha256" not in a) or (attr not in unknown and sha(a.get("sha256"))))
         if o['type']!='MESH': continue
         require(text(o['data']) and bounds is not None and seq(o.get('owners')) and name in o['owners'] and type(o.get('library_linked')) is bool)
         for k in ('original','evaluated'):

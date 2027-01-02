@@ -279,6 +279,12 @@
         },
         "evaluated": {
           "$ref": "#/$defs/geometry"
+        },
+        "curves_original": {
+          "$ref": "#/$defs/curves"
+        },
+        "curves_evaluated": {
+          "$ref": "#/$defs/curves"
         }
       },
       "additionalProperties": false,
@@ -398,6 +404,13 @@
         "source_sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "view_layer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "depsgraph_mode": {
+          "const": "VIEWPORT"
         }
       },
       "additionalProperties": false
@@ -728,6 +741,65 @@
           }
         }
       ]
+    },
+    "curves": {
+      "type": "object",
+      "required": [
+        "points",
+        "curves",
+        "offsets_sha256",
+        "attributes",
+        "unmeasured"
+      ],
+      "properties": {
+        "points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "curves": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offsets_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "domain",
+              "type",
+              "count"
+            ],
+            "properties": {
+              "domain": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "unmeasured": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
     }
   },
   "oneOf": [

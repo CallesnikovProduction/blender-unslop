@@ -8,9 +8,9 @@ import tempfile
 from snapshot_validation import validate_snapshot
 from contracts import Blocked, MAX_SCENE, differences, digest, finite_json, finding, read_json, regular, report
 
-LIMITS = ["Current scene and view layer, single frame, viewport depsgraph; render-time geometry can differ.",
+LIMITS = ["Selected scene and view layer, single frame, viewport depsgraph; render-time geometry can differ.",
           "AABB overlap is a broad-phase candidate, not contact or penetration.",
-          "Fingerprints include mesh coordinates, topology and face material indices, not all Blender state.",
+          "Mesh fingerprints cover coordinates, topology and face material indices; modern Curves include offsets and supported POINT/CURVE attribute values. No complete scene equivalence is claimed.",
           "Visual likeness, material appearance, export behavior and animation are not verified."]
 HELPER = Path(__file__).with_name("blender_worker.py").resolve()
 
@@ -46,7 +46,7 @@ def snapshot(args, path, names=(), frame=None):
     if frame is not None and not (-1048574<=frame<=1048574): raise Blocked("frame out of Blender range")
     path=regular(path,MAX_SCENE,".blend")
     sha=digest(path)
-    data=call(args,{"op":"inspect","source":str(path),"frame":frame,"objects":list(names)})
+    data=call(args,{"op":"inspect","source":str(path),"frame":frame,"objects":list(names),"scene":getattr(args,"scene",None),"view_layer":getattr(args,"view_layer",None)})
     if sha!=digest(path): raise Blocked("scene bytes changed while inspecting")
     return dict(data,source_sha256=sha)
 
@@ -63,7 +63,7 @@ def inspect(args):
             findings.append(finding("BU-01","OBSERVED",name,{k:mesh[k] for k in ("boundary_edges","overused_edges","loose_edges")},"Establish whether this object is required to be a closed solid."))
         if mesh["same_winding_pairs"]:
             findings.append(finding("BU-02","SUSPECTED",name,{"same_winding_pairs":mesh["same_winding_pairs"]},"Inspect intentional seams, culling and the hard-light pass."))
-    return report("snapshot","REVIEW" if findings else "PASS","blender.background",Path(args.file).name,d,findings,LIMITS)
+    return report("snapshot","PARTIAL" if incomplete_curves(d) else "REVIEW" if findings else "PASS","blender.background",Path(args.file).name,d,findings,LIMITS)
 
 
 def make_plan(d,target):
@@ -84,6 +84,11 @@ def plan(args):
     return make_plan(snapshot(args,args.file,[args.object]),args.object)
 
 
+def incomplete_curves(d):
+    return any(o["type"] == "CURVES" and any(k not in o or o[k]["unmeasured"]
+               for k in ("curves_original", "curves_evaluated")) for o in d["objects"].values())
+
+
 def compare(a,b):
     if a.get("kind")!="snapshot" or b.get("kind")!="snapshot": raise Blocked("compare requires two snapshot reports")
     x,y=a["data"],b["data"]
@@ -91,9 +96,11 @@ def compare(a,b):
         validate_snapshot(d)
     for k in ("scene","frame","blender"):
         if k not in x or k not in y or x[k]!=y[k]: raise Blocked("incomparable snapshots: "+k)
+    if any(x.get(k) != y.get(k) for k in ("view_layer","depsgraph_mode")):
+        raise Blocked("incomparable evaluation contexts; recapture both snapshots with the same view layer")
     if set(x["objects"])!=set(y["objects"]): raise Blocked("different object sets; declare creation/deletion as a separate review")
     changes=differences({k:v for k,v in x.items() if k!="source_sha256"},{k:v for k,v in y.items() if k!="source_sha256"})
-    return report("delta","REVIEW" if changes else "PASS","snapshot.compare",x["scene"],
+    return report("delta","REVIEW" if changes else "PARTIAL" if incomplete_curves(x) or incomplete_curves(y) else "PASS","snapshot.compare",x["scene"],
                   {"before_sha256":x["source_sha256"],"after_sha256":y["source_sha256"],"changes":changes},limits=LIMITS)
 
 

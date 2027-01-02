@@ -9,6 +9,10 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from curve_probe import fingerprint as curve_fingerprint
+
 
 def geometry(mesh, cache, budget):
     key = mesh.as_pointer()
@@ -56,25 +60,39 @@ def bounds(obj):
     return [[float(f(c[i] for c in corners)) for i in range(3)] for f in (min,max)]
 
 
-def inspect_scene(names, frame):
+def inspect_scene(names, frame, scene_name=None, layer_name=None):
     if len(bpy.data.objects)>16384: raise ValueError("object inventory exceeds inspection budget")
+    window = bpy.context.window
+    if scene_name is not None:
+        if scene_name not in bpy.data.scenes:
+            raise ValueError("unknown scene")
+        window.scene = bpy.data.scenes[scene_name]
     scene = bpy.context.scene
+    if layer_name is not None:
+        if layer_name not in scene.view_layers:
+            raise ValueError("unknown view layer in selected scene")
+        window.view_layer = scene.view_layers[layer_name]
+    layer = bpy.context.view_layer
     if frame is not None: scene.frame_set(frame)
-    if not names: names = sorted(o.name for o in scene.objects)
+    if not names: names = sorted(o.name for o in layer.objects)
     if not names or len(names)>128: raise ValueError("select 1 through 128 scene objects")
     if len(names)!=len(set(names)): raise ValueError("duplicate object selection")
-    if any(n not in scene.objects for n in names): raise ValueError("selected object is absent from the active scene")
+    if any(n not in layer.objects for n in names): raise ValueError("selected object is absent from the selected view layer")
+    layer.update()
     dep = bpy.context.evaluated_depsgraph_get()
+    if dep.scene != scene or dep.view_layer != layer:
+        raise ValueError("evaluated context does not match requested scene and view layer")
     owners = {}
     for o in bpy.data.objects:
-        if o.type == "MESH": owners.setdefault(o.data.as_pointer(),[]).append(o.name)
+        if o.type in {"MESH","CURVES"}: owners.setdefault(o.data.as_pointer(),[]).append(o.name)
     objects = {}; cache = {}; budget = [3000000]
+    curve_cache = {}; curve_budget = [32_000_000]
     for name in sorted(names):
         obj = scene.objects[name]
         obj_eval = obj.evaluated_get(dep)
         data = {"type":obj.type,"parent":obj.parent.name if obj.parent else None,
-                "data":obj.data.name if obj.data else None,"matrix_world":flat(obj.matrix_world),
-                "world_bounds":bounds(obj_eval) if obj.type in {"MESH","CURVE","FONT","SURFACE","META"} else None,
+                "data":obj.data.name if obj.data else None,"matrix_world":flat(obj_eval.matrix_world),
+                "world_bounds":bounds(obj_eval) if obj.type in {"MESH","CURVE","FONT","SURFACE","META","CURVES"} else None,
                 "hide_render":obj.hide_render, "collections":sorted(c.name for c in obj.users_collection),
                 "modifiers":[{"name":m.name,"type":m.type,"viewport":m.show_viewport,"render":m.show_render} for m in obj.modifiers],
                 "materials":[s.material.name if s.material else None for s in obj.material_slots]}
@@ -83,6 +101,10 @@ def inspect_scene(names, frame):
             data["library_linked"] = bool(obj.library or obj.data.library or obj.override_library or obj.data.override_library)
             data["original"] = geometry(obj.data,cache,budget)
             data["evaluated"] = geometry(obj_eval.data,cache,budget)
+        if obj.type == "CURVES":
+            data["owners"] = sorted(owners[obj.data.as_pointer()])
+            data["curves_original"] = curve_fingerprint(obj.data,curve_cache,curve_budget)
+            data["curves_evaluated"] = curve_fingerprint(obj_eval.data,curve_cache,curve_budget)
         objects[name] = data
     pairs = []
     for (a,x),(b,y) in itertools.combinations(objects.items(),2):
@@ -91,7 +113,7 @@ def inspect_scene(names, frame):
             if len(pairs)>=2048: raise ValueError("too many broad-phase pairs; narrow the scope")
             pairs.append([a,b])
     r=scene.render
-    return {"blender":bpy.app.version_string,"scene":scene.name,"frame":scene.frame_current,
+    return {"blender":bpy.app.version_string,"scene":scene.name,"view_layer":layer.name,"depsgraph_mode":dep.mode,"frame":scene.frame_current,
             "engine":r.engine,"resolution":[r.resolution_x,r.resolution_y,r.resolution_percentage],
             "camera":scene.camera.name if scene.camera else None,"scene_range":[scene.frame_start,scene.frame_end],
             "world":scene.world.name if scene.world else None,"view_transform":scene.view_settings.view_transform,
@@ -104,7 +126,7 @@ def run(args):
         return {"blender":bpy.app.version_string,"background":bpy.app.background,"embedded_bpy":True}
     bpy.ops.wm.open_mainfile(filepath=args["source"],load_ui=False,use_scripts=False)
     if args["op"]=="inspect":
-        return inspect_scene(args["objects"],args["frame"])
+        return inspect_scene(args["objects"],args["frame"],args.get("scene"),args.get("view_layer"))
     if args["op"]!="isolate": raise ValueError("unknown worker operation")
     name=args["target"]
     obj=bpy.context.scene.objects.get(name)
@@ -117,6 +139,8 @@ def run(args):
         raise ValueError("copy operation supports a single local scene without library overrides")
     if len(bpy.data.objects)!=len(bpy.context.scene.objects):
         raise ValueError("unlinked or out-of-scene objects require a wider preservation contract")
+    if len(bpy.context.view_layer.objects) != len(bpy.context.scene.objects):
+        raise ValueError("excluded objects require a wider preservation contract")
     before=inspect_scene([],None)
     other=before["objects"][name]["owners"]
     if len(other)<2 or obj.data.users!=len(other): raise ValueError("unexpected mesh users; no write")
