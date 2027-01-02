@@ -87,10 +87,64 @@
             "minItems": 1
           },
           "before": {},
-          "after": {}
+          "after": {},
+          "before_present": {
+            "type": "boolean"
+          },
+          "after_present": {
+            "type": "boolean"
+          }
         },
-        "additionalProperties": false
-      }
+        "additionalProperties": false,
+        "dependentRequired": {
+          "before_present": [
+            "after_present"
+          ],
+          "after_present": [
+            "before_present"
+          ]
+        },
+        "allOf": [
+          {
+            "if": {
+              "required": [
+                "before_present"
+              ]
+            },
+            "then": {
+              "oneOf": [
+                {
+                  "properties": {
+                    "before_present": {
+                      "const": false
+                    },
+                    "after_present": {
+                      "const": true
+                    },
+                    "before": {
+                      "type": "null"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "before_present": {
+                      "const": true
+                    },
+                    "after_present": {
+                      "const": false
+                    },
+                    "after": {
+                      "type": "null"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "maxItems": 256
     },
     "evidence": {
       "type": "array",
@@ -173,6 +227,24 @@
               "properties": {
                 "role": {
                   "const": "visual"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "result": {
+                  "not": {
+                    "const": "NOT_VERIFIED"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "evidence": {
+                  "minItems": 1
                 }
               }
             }

@@ -32,7 +32,10 @@ class ContractTests(unittest.TestCase):
         _,r=self.script('from bpy import data as d\nd.meshes.remove(m)\n');self.assertEqual(r['findings'][0]['class_id'],'BU-19')
         _,r=self.script('mesh = obj.to_mesh()\n');self.assertEqual(r['findings'][0]['class_id'],'BU-18')
         _,r=self.script('text = "bpy.ops.object.delete()"\n');self.assertEqual(r['findings'],[])
-        code,r=self.script('data =\n');self.assertEqual((code,r['status']),(1,'FAIL'))
+        for source in ('data =\n','return 7\n'):
+            code,r=self.script(source);self.assertEqual((code,r['status']),(1,'FAIL'))
+            self.assertEqual(r['findings'],[])
+            self.assertIn('syntax_error',r['data'])
     def test_data_not_instructions(self):
         x=self.root/'changed'
         _,r=self.script(f'from pathlib import Path\nPath({str(x)!r}).touch()\n')
@@ -59,6 +62,25 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(invoke(*argv)[0],0)
         f.write_bytes(png(b'\x01\x01\x01'))
         self.assertEqual(invoke(*argv)[0],1)
+    def test_frame_manifest_does_not_ignore_unknown_fields(self):
+        header=struct.pack('>IIBBBBB',1,1,8,0,0,0,0)
+        scene=self.root/'shot.blend';scene.write_bytes(b'job revision')
+        frame=self.root/'shot.png'
+        frame.write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',header)+chunk(b'IDAT',zlib.compress(b'\0\x40'))+chunk(b'IEND',b''))
+        args=(frame,'--scene',scene,'--frame',1)
+        manifest=invoke('record-frame',*args)[1]['data'];manifest['camera']='Unverified'
+        path=self.root/'expected.json';path.write_text(json.dumps(manifest))
+        self.assertEqual(invoke('check-frame',*args,'--manifest',path)[0],2)
+    def test_missing_null_and_boolean_delta(self):
+        sys.path.insert(0,str(ROOT/'scripts'))
+        try:
+            from contracts import differences
+            delta=differences({"enabled":False},{"enabled":0,"unset":None})
+            self.assertEqual(len(delta),2)
+            self.assertEqual(delta[1],{"path":["unset"],"before":None,"after":None,
+                                       "before_present":False,"after_present":True})
+        finally:
+            sys.path.pop(0)
     def test_subprocess_environment_is_minimal(self):
         # A stand-in executable receives only a synthetic variable; no real secret is inspected.
         from types import SimpleNamespace

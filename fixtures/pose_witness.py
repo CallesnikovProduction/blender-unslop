@@ -29,3 +29,13 @@ for n in (0,1):
     (out/f"state{n}.json").write_text(json.dumps(witness), encoding="utf-8")
     bpy.ops.render.render(write_still=True)
     (out/"pose.png").replace(out/f"pose{n}.png")
+lamp=bpy.data.lights.new("Area witness",type="AREA")
+bpy.data.objects["Light"].data=lamp
+lamp.shape="DISK";lamp.size=2
+def witness(name):
+    (out/(name+".json")).write_text(json.dumps(capture_state(source_sha256=sha,controls=["Cube"])))
+witness("area-base")
+lamp.size=.5;witness("area-change");lamp.size=2
+scene.cycles.volume_step_rate*=2;witness("volume-change")
+scene.cycles.volume_step_rate/=2
+scene.cycles.adaptive_threshold*=.5;witness("adaptive-change")

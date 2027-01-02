@@ -1,7 +1,7 @@
 """Check an expert case ledger without treating the author's interpretation as machine truth."""
 from pathlib import Path
 import re
-from contracts import Blocked, MAX_SCENE, digest, read_json, regular, report
+from contracts import Blocked, MAX_SCENE, digest, json_equal, read_json, regular, report
 
 
 def verify_case(file):
@@ -16,12 +16,15 @@ def verify_case(file):
         need(type(c.get(k)) is str and bool(c[k].strip()),"missing "+k)
     for k in ("allowed_paths","protected_paths"):
         need(pathlist(c.get(k)) and len(c[k])>0,"missing "+k)
+    def overlap(a,b): return a[:len(b)]==b or b[:len(a)]==a
+    need(not any(overlap(a,b) for a in c["allowed_paths"] for b in c["protected_paths"]),
+         "allowed paths contradict protected paths; revise the write contract")
     need(type(c.get("visual_required")) is bool,"visual_required must be explicit")
     need(set(c)==set("case_id class_id intent target cause rollback allowed_paths protected_paths visual_required changes evidence checks".split()),"unknown or missing case field")
     need(type(c.get("changes")) is list and len(c["changes"])<=256,"changes must be a bounded actual-delta list")
     need(isinstance(c.get("evidence"),list) and len(c["evidence"])<=64,"invalid evidence list")
     need(isinstance(c.get("checks"),list) and len(c["checks"])<=128,"invalid checks")
-    files={}; total=0
+    files={}; nonempty=set(); total=0
     for e in c["evidence"]:
         need(type(e) is dict and set(e)=={"id","file","sha256"},"invalid evidence fields")
         key=e["id"]; loc=Path(e["file"])
@@ -30,7 +33,9 @@ def verify_case(file):
         resolved=(file.parent/loc).resolve()
         need(resolved.is_relative_to(file.parent),"evidence outside case directory")
         q=regular(file.parent/loc,MAX_SCENE)
-        total+=q.stat().st_size; need(total<=MAX_SCENE,"evidence exceeds combined 512 MiB budget")
+        size=q.stat().st_size
+        total+=size; need(total<=MAX_SCENE,"evidence exceeds combined 512 MiB budget")
+        if size: nonempty.add(key)
         need(re.fullmatch("[0-9a-f]{64}",e["sha256"]),"invalid evidence digest")
         if digest(q)!=e["sha256"]:
             return report("case_verdict","FAIL","case.ledger",c["case_id"],{"verdict":"HOLD","stale_evidence":key},limits=["Recollect the declared evidence."])
@@ -43,24 +48,43 @@ def verify_case(file):
         need(check["result"]!="NO_GAIN" or check["role"]=="visual","NO_GAIN is a visual observation only")
         need(type(check["note"]) is str and check["note"].strip(),"missing observation")
         ids=check["evidence"];need(isinstance(ids,list) and all(i in files for i in ids),"unknown evidence ID")
-        need(check["result"]=="NOT_VERIFIED" or ids,"verified checks require evidence")
+        need(check["result"]=="NOT_VERIFIED" or any(i in nonempty for i in ids),"verified checks require nonempty evidence")
         seen[check["role"]].append(check)
-    unexpected=[]
+    unexpected=[]; observed=[]
     for change in c["changes"]:
-        need(type(change) is dict and set(change)=={"path","before","after"},"invalid change fields")
+        basic={"path","before","after"}
+        present={"before_present","after_present"}
+        need(type(change) is dict and set(change) in (basic,basic|present),"invalid change fields")
         keys=change["path"]
-        need(pathlist([keys]) and "before" in change and "after" in change and change["before"]!=change["after"],"invalid measured change")
-        if keys not in c["allowed_paths"] or any(keys[:len(p)]==p or p[:len(keys)]==keys for p in c["protected_paths"]):
+        need(pathlist([keys]),"invalid measured path")
+        need(not any(overlap(keys,p) for p in observed),"duplicate or overlapping measured paths")
+        observed.append(keys)
+        if present <= change.keys():
+            a,b=change["before_present"],change["after_present"]
+            need(type(a) is bool and type(b) is bool and a != b
+                 and (a or change["before"] is None) and (b or change["after"] is None),
+                 "invalid measured presence change")
+        else:
+            need(not json_equal(change["before"],change["after"]),"invalid measured change")
+        if keys not in c["allowed_paths"] or any(overlap(keys,p) for p in c["protected_paths"]):
             unexpected.append(keys)
-    regression=bool(unexpected or any(ch["result"]=="FAIL" for ch in seen["guard"]+seen["visual"]))
+
+    # A candidate judgment must cite nonempty evidence beyond baseline bytes.
+    # A single paired artifact can support several roles; its content still needs review.
+    by_id={e['id']:e['sha256'] for e in c['evidence'] if e['id'] in nonempty}
+    def digests(check): return {by_id[i] for i in check["evidence"] if i in by_id}
+    before_d=set().union(*(digests(ch) for ch in seen["before"]))
+    after_d=set().union(*(digests(ch) for ch in seen["after"]))
+    def observes_candidate(check): return bool(digests(check)-before_d)
+    candidate_roles=seen["guard"]+seen["visual"]
+    regression=bool(unexpected or any(ch["result"]=="FAIL" and observes_candidate(ch) for ch in candidate_roles))
     required={"before":"FAIL","cause":"PASS","after":"PASS","guard":"PASS"}
     if c["visual_required"]: required["visual"]="PASS"
     missing=[r for r,expected in required.items() if not seen[r] or any(ch["result"]!=expected for ch in seen[r])]
-    imagesets={r:{c_id for obj in seen[r] for c_id in obj['evidence']} for r in ("before","after")}
-    # Different IDs for the same bytes do not count as separate observations.
-    by_id={e['id']:e['sha256'] for e in c['evidence']}
-    before_d={by_id[i] for i in imagesets['before']}; after_d={by_id[i] for i in imagesets['after']}
     if not before_d or not (after_d-before_d):missing.append("distinct_after_evidence")
+    for role in ("after","guard","visual"):
+        if any(ch["result"]!="NOT_VERIFIED" and not observes_candidate(ch) for ch in seen[role]):
+            missing.append("candidate_"+role+"_evidence")
     if not c["changes"]: missing.append("measured_delta")
     if any(ch["result"]=="NO_GAIN" for ch in seen["visual"]): missing.append("visual_benefit")
     state="REGRESSION_DETECTED" if regression else "HOLD" if missing else "EVIDENCE_COMPLETE"

@@ -1,6 +1,7 @@
 """Small, dependency-free protocol shared by the host-side checks."""
 import hashlib
 import json
+import math
 from pathlib import Path
 
 MAX_JSON = 16 << 20
@@ -33,7 +34,12 @@ def read_json(path):
             return result
         def invalid(value):
             raise Blocked("non-finite numeric value in JSON")
-        return json.load(f,object_pairs_hook=unique,parse_constant=invalid)
+        def finite_float(value):
+            number = float(value)
+            if not math.isfinite(number):
+                invalid(value)
+            return number
+        return json.load(f,object_pairs_hook=unique,parse_constant=invalid,parse_float=finite_float)
 
 
 def digest(path):
@@ -58,16 +64,28 @@ def finite_json(value):
     return json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
 
 
+def json_equal(a, b):
+    """Compare JSON numbers by value, but never confuse boolean and numeric types."""
+    if type(a) is not type(b):
+        return type(a) in (int, float) and type(b) in (int, float) and a == b
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(json_equal(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(json_equal(x, y) for x, y in zip(a,b))
+    return a == b
+
+
 def differences(a, b, prefix=(), limit=MAX_ITEMS):
     """Leaf changes; long arrays count as one field, not a new database."""
     changed = []
     def visit(x, y, key):
-        if len(changed) > limit or x == y:
+        if len(changed) > limit or json_equal(x,y):
             return
         if isinstance(x, dict) and isinstance(y, dict):
             for k in sorted(set(x) | set(y)):
                 if k not in x or k not in y:
-                    changed.append({"path": list(key + (k,)), "before": x.get(k), "after": y.get(k)})
+                    changed.append({"path": list(key + (k,)), "before": x.get(k), "after": y.get(k),
+                                    "before_present":k in x, "after_present":k in y})
                 else:
                     visit(x[k], y[k], key + (k,))
                 if len(changed) > limit: break

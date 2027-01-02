@@ -24,3 +24,30 @@ class ProducerState(unittest.TestCase):
             _, mismatch = cli(*check, "--producer-state", d/"state0.json", allowed=(1,))
             self.assertEqual(mismatch["findings"][0]["evidence"][0]["observation"], ["producer_state_sha256"])
             cli(*check, allowed=(2,))
+
+            # New bounded witnesses must differentiate settings that v1 omitted.
+            r=cli("record-frame",*args,"--producer-state",d/"area-base.json",allowed=(0,))[1]
+            p.write_text(json.dumps(r))
+            for name in ("area-change","volume-change","adaptive-change"):
+                cli(*check,"--producer-state",d/(name+".json"),allowed=(1,))
+            import copy
+            for section,field in (("camera","lens"),("settings","samples"),("lights",None),("shape_controls",None)):
+                invalid=copy.deepcopy(states[1])
+                if field:
+                    invalid[section].pop(field)
+                else:
+                    key=next(iter(invalid[section]))
+                    invalid[section][key].pop("color" if section=="lights" else "muted")
+                bad=d/"bad-state.json";bad.write_text(json.dumps(invalid))
+                cli("record-frame",*args,"--producer-state",bad,allowed=(2,))
+            legacy=states[1]
+            legacy["format"]="blender-unslop.producer-state/1"
+            for light in legacy["lights"].values(): light.pop("shape_controls")
+            for field in ("use_adaptive_sampling","adaptive_min_samples","adaptive_threshold",
+                          "volume_step_rate","volume_max_steps","volume_bounces"):
+                legacy["settings"].pop(field)
+            old=d/"legacy-state.json";old.write_text(json.dumps(legacy))
+            r=cli("record-frame",*args,"--producer-state",old,allowed=(0,))[1]
+            p.write_text(json.dumps(r))
+            cli(*check,"--producer-state",old,allowed=(0,))
+            cli(*check,"--producer-state",d/"state1.json",allowed=(1,))
