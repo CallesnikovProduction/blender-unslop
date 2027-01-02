@@ -118,11 +118,34 @@ def state_binding(path, binding):
             not all(text(n) and scalar(f) for n,f in v["values"].items()) for k,v in controls.items()):
         raise Blocked("invalid producer control witness")
     if state["format"].endswith("/2"):
+        def vector(v,n): return type(v) is list and len(v)==n and all(scalar(x) for x in v)
+        sensor=camera.get("sensor")
+        if (camera.get("type") not in ("PERSP","ORTHO","PANO")
+                or not all(scalar(camera.get(k)) for k in ("lens","ortho_scale"))
+                or not vector(camera.get("shift"),2) or not vector(camera.get("clip"),2)
+                or type(sensor) is not list or len(sensor)!=3 or sensor[0] not in ("AUTO","HORIZONTAL","VERTICAL")
+                or not all(scalar(x) for x in sensor[1:])):
+            raise Blocked("missing or invalid v2 camera optics witness")
+        border=settings.get("border")
+        if (not vector(settings.get("pixel_aspect"),2)
+                or type(border) is not list or len(border)!=6 or any(type(x) is not bool for x in border[:2])
+                or not all(scalar(x) for x in border[2:])
+                or not all(scalar(settings.get(k)) for k in ("exposure","gamma"))
+                or not all(text(settings.get(k)) for k in ("view_transform","look"))
+                or type(settings.get("film_transparent")) is not bool):
+            raise Blocked("missing or invalid v2 output settings witness")
+        for control in controls.values():
+            muted=control.get("muted")
+            if (type(muted) is not list or any(not text(k) or k not in control["values"] for k in muted)
+                    or type(control.get("relative")) is not bool or not scalar(control.get("evaluation_time"))):
+                raise Blocked("missing or invalid v2 morph-control witness")
         fields = {"AREA": {"shape","size","size_y"}, "POINT":{"shadow_soft_size"},
                   "SPOT":{"shadow_soft_size","spot_size","spot_blend"}, "SUN":{"angle"}}
         for light in lights.values():
             shape = light.get("shape_controls")
             typ = light.get("type")
+            if not vector(light.get("color"),3) or type(light.get("hide_render")) is not bool:
+                raise Blocked("missing or invalid v2 light settings witness")
             if typ not in fields or not isinstance(shape,dict) or set(shape)!=fields[typ] or any(
                     not (scalar(val) if name!="shape" else val in ("SQUARE","RECTANGLE","DISK","ELLIPSE"))
                     for name,val in shape.items()):
@@ -130,7 +153,10 @@ def state_binding(path, binding):
         if settings["engine"]=="CYCLES":
             ints=("adaptive_min_samples","volume_max_steps","volume_bounces")
             scalars=("adaptive_threshold","volume_step_rate")
-            if (type(settings.get("use_adaptive_sampling")) is not bool
+            if (type(settings.get("samples")) is not int or settings["samples"]<=0
+                    or type(settings.get("seed")) is not int or not text(settings.get("device"))
+                    or type(settings.get("denoise")) is not bool
+                    or type(settings.get("use_adaptive_sampling")) is not bool
                     or any(type(settings.get(k)) is not int or settings[k]<0 for k in ints)
                     or any(not scalar(settings.get(k)) or settings[k]<0 for k in scalars)):
                 raise Blocked("missing or invalid v2 Cycles sampling/volume witness")

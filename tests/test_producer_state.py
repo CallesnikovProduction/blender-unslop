@@ -30,6 +30,16 @@ class ProducerState(unittest.TestCase):
             p.write_text(json.dumps(r))
             for name in ("area-change","volume-change","adaptive-change"):
                 cli(*check,"--producer-state",d/(name+".json"),allowed=(1,))
+            import copy
+            for section,field in (("camera","lens"),("settings","samples"),("lights",None),("shape_controls",None)):
+                invalid=copy.deepcopy(states[1])
+                if field:
+                    invalid[section].pop(field)
+                else:
+                    key=next(iter(invalid[section]))
+                    invalid[section][key].pop("color" if section=="lights" else "muted")
+                bad=d/"bad-state.json";bad.write_text(json.dumps(invalid))
+                cli("record-frame",*args,"--producer-state",bad,allowed=(2,))
             legacy=states[1]
             legacy["format"]="blender-unslop.producer-state/1"
             for light in legacy["lights"].values(): light.pop("shape_controls")

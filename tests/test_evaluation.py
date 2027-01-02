@@ -55,9 +55,24 @@ class EvaluationContract(unittest.TestCase):
     def test_isolation_refuses_unmeasured_instanced_scene(self):
         src=self.root/"a.blend"
         plan=cli("--threads",1,"plan-isolate",src,"--object","Moving",allowed=(0,))[1]
-        path=self.root/"plan.json";path.write_text(json.dumps(plan["data"]))
+        path=self.root/"plan.json";path.write_text(json.dumps(plan))
         output=self.root/"not-delivered.blend"
         before=sha(src)
-        cli("--threads",1,"isolate-mesh",src,"--plan",path,"--output",output,"--approve",allowed=(2,))
+        _,refusal=cli("--threads",1,"isolate-mesh",src,"--plan",path,"--output",output,"--approve",allowed=(2,))
+        self.assertIn("unmeasured output",refusal["data"]["reason"])
         self.assertFalse(output.exists())
         self.assertEqual(sha(src),before)
+
+    def test_failed_upstream_driver_never_trusts_child_fallback(self):
+        _,good=self.snapshot("upstream-good","Mounted","--frame",1)
+        self.assertAlmostEqual(good["data"]["objects"]["Mounted"]["matrix_world"][11],4.0)
+        _,bad=self.snapshot("upstream-broken","Mounted","--frame",2,allowed=(2,))
+        self.assertIn("invalid driver",bad["data"]["reason"])
+
+    def test_observed_empty_mesh_has_no_phantom_aabb(self):
+        src=self.root/"a.blend"
+        _,r=cli("--threads",1,"inspect",src,"--frame",1,
+                "--object","Moving","--object","EmptyMesh",allowed=(0,))
+        self.assertIsNone(r["data"]["objects"]["EmptyMesh"]["world_bounds"])
+        self.assertEqual(r["data"]["objects"]["EmptyMesh"]["evaluated"]["vertices"],0)
+        self.assertEqual(r["data"]["aabb_candidates"],[])

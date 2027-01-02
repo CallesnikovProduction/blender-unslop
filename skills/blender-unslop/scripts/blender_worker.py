@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from curve_probe import fingerprint as curve_fingerprint
 from node_cost import measure_nodes
+from evaluation_guard import evaluated_objects
 
 
 def geometry(mesh, cache, budget):
@@ -92,16 +93,10 @@ def inspect_scene(names, frame, scene_name=None, layer_name=None, node_cost=Fals
     dep = bpy.context.evaluated_depsgraph_get()
     if dep.scene != scene or dep.view_layer != layer:
         raise ValueError("evaluated context does not match requested scene and view layer")
-    if bpy.app.autoexec_fail:
-        raise ValueError("auto-execution was disabled and Blender reports a blocked evaluation; do not trust fallback values")
-    evaluated_ids = {ob.original.as_pointer() for ob in dep.objects}
+    evaluated_ids = evaluated_objects(dep)
     for name,obj in selected.items():
         if obj.as_pointer() not in evaluated_ids or not obj.evaluated_get(dep).is_evaluated:
             raise ValueError("selected object is not evaluated in this view layer: "+name)
-        for datablock in (obj, obj.data, getattr(obj.data,"shape_keys",None)):
-            anim = getattr(datablock,"animation_data",None)
-            if anim and any(not fc.driver.is_valid for fc in anim.drivers):
-                raise ValueError("selected data has an invalid driver: "+name)
     cost = measure_nodes(dep, selected.values()) if node_cost else {}
     owners = {}
     for o in bpy.data.objects:
@@ -124,6 +119,8 @@ def inspect_scene(names, frame, scene_name=None, layer_name=None, node_cost=Fals
             data["library_linked"] = bool(obj.library or obj.data.library or obj.override_library or obj.data.override_library)
             data["original"] = geometry(obj.data,cache,budget)
             data["evaluated"] = geometry(obj_eval.data,cache,budget)
+            if not data["evaluated"]["vertices"] and not (has_nodes or generates_instances):
+                data["world_bounds"] = None  # observed empty mesh, not an unknown component
         if name in cost:
             data["node_cost"] = cost[name]
         if has_nodes:

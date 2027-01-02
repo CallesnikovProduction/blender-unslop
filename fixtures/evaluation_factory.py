@@ -15,6 +15,8 @@ def triangle(name, collection):
     collection.objects.link(obj)
     return obj
 
+empty_mesh=bpy.data.meshes.new("EmptyMesh")
+scene.collection.objects.link(bpy.data.objects.new("EmptyMesh",empty_mesh))
 moving=triangle("Moving",scene.collection)
 moving.location.x=0; moving.keyframe_insert(data_path="location",frame=1)
 moving.location.x=4; moving.keyframe_insert(data_path="location",frame=2)
@@ -34,6 +36,17 @@ actuator=triangle("Actuator",scene.collection)
 fc=actuator.driver_add("location",0)
 fc.driver.expression="frame+2"
 save("safe")
+parent=bpy.data.objects.new("Anchor",None)
+scene.collection.objects.link(parent)
+parent["height"]=4.0
+driver=parent.driver_add("location",2).driver
+var=driver.variables.new();var.name="height";var.type="SINGLE_PROP"
+var.targets[0].id=parent;var.targets[0].data_path='["height"]'
+driver.expression="height"
+mounted=triangle("Mounted",scene.collection);mounted.parent=parent
+scene.frame_set(1);save("upstream-good")
+del parent["height"];scene.frame_set(2);save("upstream-broken")
+parent["height"]=4.0;scene.frame_set(3)
 fc.driver.expression="bpy.data.scenes['Scene'].frame_current+2"
 save("blocked")
 # Names can legally coincide across two linked libraries, but not in an unqualified selector.

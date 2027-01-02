@@ -69,7 +69,7 @@ def validate_snapshot(d):
                     require(type(a.get("count")) is int and a["count"]>=0)
                     require((attr in unknown and "sha256" not in a) or (attr not in unknown and sha(a.get("sha256"))))
         if o['type']!='MESH': continue
-        require(text(o['data']) and (bounds is not None or "bounds_scope" in o) and seq(o.get('owners')) and name in o['owners'] and type(o.get('library_linked')) is bool)
+        require(text(o['data']) and (bounds is not None or "bounds_scope" in o or o.get("evaluated",{}).get("vertices")==0) and seq(o.get('owners')) and name in o['owners'] and type(o.get('library_linked')) is bool)
         for k in ('original','evaluated'):
             m=o.get(k); require(type(m) is dict and sha(m.get('geometry_sha256')))
             require(all(type(m.get(v)) is int and m[v]>=0 for v in ('vertices','edges','faces','boundary_edges','loose_edges','overused_edges','same_winding_pairs')))
@@ -77,4 +77,4 @@ def validate_snapshot(d):
                 require(type(m["nominal_triangles"]) is int and m["nominal_triangles"]>=0)
             require(seq(m.get('uv_names')) and type(m.get('attributes')) is list and all(seq(a) and len(a)==3 for a in m['attributes']))
 
-    require(all(not objs[n].get("bounds_scope") for pair in d["aabb_candidates"] for n in pair))
+    require(all(objs[n]["world_bounds"] is not None and not objs[n].get("bounds_scope") for pair in d["aabb_candidates"] for n in pair))

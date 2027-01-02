@@ -5,12 +5,14 @@ This module neither opens a scene nor renders. No handler is registered on impor
 def capture_state(*, source_sha256, controls=()):
     """Call just before rendering the active scene/layer. Controls are object names."""
     import bpy
+    from evaluation_guard import evaluated_objects
     ctx = bpy.context
     scene, layer = ctx.scene, ctx.view_layer
     layer.update()
     dep = ctx.evaluated_depsgraph_get()
     if dep.scene != scene or dep.view_layer != layer:
         raise ValueError("scene/layer do not own this evaluated graph")
+    evaluated_objects(dep)
     if not scene.camera:
         raise ValueError("capture needs an active camera")
     if len(controls) > 128 or len(set(controls)) != len(controls):
