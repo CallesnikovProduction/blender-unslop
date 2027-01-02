@@ -154,6 +154,10 @@
             "minItems": 3,
             "maxItems": 3
           }
+        },
+        "nominal_triangles": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "additionalProperties": false
@@ -285,6 +289,87 @@
         },
         "curves_evaluated": {
           "$ref": "#/$defs/curves"
+        },
+        "bounds_scope": {
+          "const": "UNKNOWN_NON_MESH_COMPONENTS"
+        },
+        "node_cost": {
+          "type": "object",
+          "required": [
+            "viewport_instance_types",
+            "direct_groups"
+          ],
+          "properties": {
+            "viewport_instance_types": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "direct_groups": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "OBSERVED",
+                      "NOT_VERIFIED"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "nested_groups_unexpanded": {
+                    "type": "boolean"
+                  },
+                  "volume_cube_candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "node",
+                        "socket_dimensions",
+                        "nominal_cells"
+                      ],
+                      "properties": {
+                        "node": {
+                          "type": "string"
+                        },
+                        "socket_dimensions": {
+                          "type": "array",
+                          "minItems": 3,
+                          "maxItems": 3,
+                          "items": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "nominal_cells": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false,
@@ -411,6 +496,9 @@
         },
         "depsgraph_mode": {
           "const": "VIEWPORT"
+        },
+        "node_cost_scope": {
+          "const": "direct-volume-v1"
         }
       },
       "additionalProperties": false

@@ -45,6 +45,9 @@ class SceneContext(unittest.TestCase):
     def test_wrong_scope_blocks(self):
         src = self.files[0]
         cli("inspect", src, "--object", "Fibre", allowed=(2,))
+        cli("inspect", src, "--scene", "Shot", "--view-layer", "Hero", "--object", "Masked", allowed=(2,))
+        _, visible = cli("inspect", src, "--scene", "Shot", "--view-layer", "Alternate", "--object", "Masked", allowed=(0,))
+        self.assertIn("Masked", visible["data"]["objects"])
         cli("inspect", src, "--scene", "absent", allowed=(2,))
         cli("inspect", src, "--scene", "Shot", "--view-layer", "absent", allowed=(2,))
         _, r = cli("inspect", src, "--scene", "Shot", "--view-layer", "Alternate",

@@ -47,6 +47,7 @@ def parser():
     s.add_argument("--object",action="append",default=[]);s.add_argument("--frame",type=int)
     s.add_argument("--scene",help="exact scene name (default: saved context)")
     s.add_argument("--view-layer",help="exact view layer in that scene")
+    s.add_argument("--node-cost",action="store_true",help="inspect direct GN volume dimensions and parent-scoped instance types (no render)")
     s=sub.add_parser("compare",help="compare two scope-matched snapshot reports");s.add_argument("before");s.add_argument("after")
     s=sub.add_parser("plan-isolate",help="draft a source-bound single-user mesh plan");s.add_argument("file");s.add_argument("--object",required=True)
     s=sub.add_parser("isolate-mesh",help="carry out the exact reviewed plan on a new sibling copy")

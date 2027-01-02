@@ -47,6 +47,8 @@ def capture_state(*, source_sha256, controls=()):
                         "relative": keys.use_relative, "evaluation_time": keys.eval_time}
     r, v = scene.render, scene.view_settings
     settings = {"engine": r.engine, "resolution": [r.resolution_x,r.resolution_y,r.resolution_percentage],
+                "border": [r.use_border, r.use_crop_to_border, r.border_min_x, r.border_max_x,
+                           r.border_min_y, r.border_max_y],
                 "pixel_aspect": [r.pixel_aspect_x,r.pixel_aspect_y],
                 "exposure": v.exposure, "gamma": v.gamma, "view_transform": v.view_transform,
                 "look": v.look, "film_transparent": r.film_transparent}
