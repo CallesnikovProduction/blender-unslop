@@ -56,3 +56,17 @@ class CaseLedger(unittest.TestCase):
         self.case["evidence"][1].update(self.case["evidence"][0],id="after")
         r=self.review((0,));self.assertEqual(r["data"]["verdict"],"HOLD")
         self.assertIn("distinct_after_evidence",r["data"]["unmet"])
+
+    def test_observed_visual_tie_is_neither_regression_nor_acceptance(self):
+        v=self.case["checks"][-1]; v["result"]="NO_GAIN"
+        r=self.review((0,))
+        self.assertEqual((r["status"],r["data"]["verdict"]),("PARTIAL","HOLD"))
+        self.assertIn("visual_benefit",r["data"]["unmet"])
+        self.case["checks"][-2]["result"]="FAIL"
+        self.assertEqual(self.review((1,))["data"]["verdict"],"REGRESSION_DETECTED")
+
+    def test_no_gain_requires_visual_evidence(self):
+        v=self.case["checks"][-1]; v["result"]="NO_GAIN"; v["evidence"]=[]
+        self.assertEqual(self.review((2,))["status"],"BLOCKED")
+        v["evidence"]=["after"]; v["role"]="guard"
+        self.assertEqual(self.review((2,))["status"],"BLOCKED")
