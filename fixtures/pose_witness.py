@@ -29,8 +29,9 @@ for n in (0,1):
     (out/f"state{n}.json").write_text(json.dumps(witness), encoding="utf-8")
     bpy.ops.render.render(write_still=True)
     (out/"pose.png").replace(out/f"pose{n}.png")
-lamp=bpy.data.objects["Light"].data
-lamp.type="AREA";lamp.shape="DISK";lamp.size=2
+lamp=bpy.data.lights.new("Area witness",type="AREA")
+bpy.data.objects["Light"].data=lamp
+lamp.shape="DISK";lamp.size=2
 def witness(name):
     (out/(name+".json")).write_text(json.dumps(capture_state(source_sha256=sha,controls=["Cube"])))
 witness("area-base")
