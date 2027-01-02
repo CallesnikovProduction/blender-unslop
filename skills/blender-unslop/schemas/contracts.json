@@ -291,7 +291,7 @@
           "$ref": "#/$defs/curves"
         },
         "bounds_scope": {
-          "const": "UNKNOWN_NON_MESH_COMPONENTS"
+          "enum": ["UNKNOWN_NON_MESH_COMPONENTS", "UNKNOWN_GEOMETRY_SET_COMPONENTS"]
         },
         "node_cost": {
           "type": "object",

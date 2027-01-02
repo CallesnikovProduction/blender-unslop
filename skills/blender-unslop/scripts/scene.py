@@ -9,7 +9,7 @@ from snapshot_validation import validate_snapshot
 from contracts import Blocked, MAX_SCENE, differences, digest, finite_json, finding, read_json, regular, report
 
 LIMITS = ["Selected scene and view layer, single frame, viewport depsgraph; render-time geometry can differ.",
-          "AABB overlap is a broad-phase candidate, not contact or penetration.",
+          "AABB overlap is a broad-phase candidate, not contact or penetration. Geometry Nodes component bounds do not cover all generated geometry; no whole-set AABB is claimed.",
           "Mesh fingerprints cover coordinates, topology and face material indices; modern Curves include offsets and supported POINT/CURVE attribute values. No complete scene equivalence is claimed.",
           "Node-cost reports direct output-connected volume candidates and parent-scoped viewport instance counts only; nominal dimensions are not occupancy, bytes, render time or visual equivalence.",
           "Visual likeness, material appearance, export behavior and animation are not verified."]
@@ -56,10 +56,13 @@ def inspect(args):
     d=snapshot(args,args.file,args.object,args.frame)
     findings=[]
     for name,obj in d["objects"].items():
+        if obj.get("bounds_scope"):
+            witness = {"world_bounds":"NOT_VERIFIED", "bounds_scope":obj["bounds_scope"]}
+            if obj["type"] == "MESH":
+                witness["mesh_vertices"] = obj["evaluated"]["vertices"]
+            findings.append(finding("BU-18","OBSERVED",name,witness,"Inspect geometry-set components; measured component geometry does not establish complete output bounds."))
         if obj["type"]!="MESH": continue
         mesh=obj["evaluated"]
-        if obj.get("bounds_scope")=="UNKNOWN_NON_MESH_COMPONENTS":
-            findings.append(finding("BU-18","OBSERVED",name,{"mesh_vertices":0,"world_bounds":"NOT_VERIFIED"},"Inspect geometry-set components; an empty evaluated mesh does not prove the object is empty."))
         if len(obj["owners"])>1: findings.append(finding("BU-14","OBSERVED",name,{"data":obj["data"],"owners":obj["owners"]},"Determine whether the edit is local or shared before touching mesh data."))
         if obj["original"]["geometry_sha256"]!=mesh["geometry_sha256"]: findings.append(finding("BU-12","OBSERVED",name,{"original":obj["original"]["vertices"],"evaluated":mesh["vertices"]},"Inspect the modifier stack against the intended delivery geometry."))
         if mesh["boundary_edges"] or mesh["overused_edges"] or mesh["loose_edges"]:
@@ -91,8 +94,9 @@ def incomplete_geometry(d):
     if "view_layer" not in d:
         return True  # legacy report has no evaluated-layer witness
     for item in d["objects"].values():
-        if item.get("bounds_scope") == "UNKNOWN_NON_MESH_COMPONENTS":
-            return True
+        if item.get("bounds_scope") or any(m["type"] == "NODES" and m["viewport"]
+                                            for m in item["modifiers"]):
+            return True  # including legacy reports of a Geometry Nodes carrier
         if item["type"] == "CURVES" and any(k not in item or item[k]["unmeasured"]
                                            for k in ("curves_original", "curves_evaluated")):
             return True

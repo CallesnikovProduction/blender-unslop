@@ -31,8 +31,8 @@ def validate_snapshot(d):
         require(type(o['materials']) is list and all(x is None or text(x) for x in o['materials']))
         require(type(o['modifiers']) is list and all(type(m) is dict and text(m.get("name")) and text(m.get("type")) and all(type(m.get(k)) is bool for k in ('viewport','render')) for m in o['modifiers']))
         if "bounds_scope" in o:
-            require(o["bounds_scope"]=="UNKNOWN_NON_MESH_COMPONENTS" and bounds is None and o["type"]=="MESH"
-                    and o.get("evaluated",{}).get("vertices")==0 and any(m["type"]=="NODES" and m["viewport"] for m in o["modifiers"]))
+            require(o["bounds_scope"] in ("UNKNOWN_NON_MESH_COMPONENTS","UNKNOWN_GEOMETRY_SET_COMPONENTS")
+                    and bounds is None and any(m["type"]=="NODES" and m["viewport"] for m in o["modifiers"]))
         if "node_cost" in o:
             cost=o["node_cost"]
             require("node_cost_scope" in d and type(cost) is dict and type(cost.get("direct_groups")) is dict)
@@ -60,10 +60,12 @@ def validate_snapshot(d):
                     require(type(a.get("count")) is int and a["count"]>=0)
                     require((attr in unknown and "sha256" not in a) or (attr not in unknown and sha(a.get("sha256"))))
         if o['type']!='MESH': continue
-        require(text(o['data']) and (bounds is not None or o.get("bounds_scope")=="UNKNOWN_NON_MESH_COMPONENTS") and seq(o.get('owners')) and name in o['owners'] and type(o.get('library_linked')) is bool)
+        require(text(o['data']) and (bounds is not None or "bounds_scope" in o) and seq(o.get('owners')) and name in o['owners'] and type(o.get('library_linked')) is bool)
         for k in ('original','evaluated'):
             m=o.get(k); require(type(m) is dict and sha(m.get('geometry_sha256')))
             require(all(type(m.get(v)) is int and m[v]>=0 for v in ('vertices','edges','faces','boundary_edges','loose_edges','overused_edges','same_winding_pairs')))
             if "nominal_triangles" in m:
                 require(type(m["nominal_triangles"]) is int and m["nominal_triangles"]>=0)
             require(seq(m.get('uv_names')) and type(m.get('attributes')) is list and all(seq(a) and len(a)==3 for a in m['attributes']))
+
+    require(all(not objs[n].get("bounds_scope") for pair in d["aabb_candidates"] for n in pair))

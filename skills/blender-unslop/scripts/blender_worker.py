@@ -95,9 +95,10 @@ def inspect_scene(names, frame, scene_name=None, layer_name=None, node_cost=Fals
     for name in sorted(names):
         obj = scene.objects[name]
         obj_eval = obj.evaluated_get(dep)
+        has_nodes = any(m.type == "NODES" and m.show_viewport for m in obj.modifiers)
         data = {"type":obj.type,"parent":obj.parent.name if obj.parent else None,
                 "data":obj.data.name if obj.data else None,"matrix_world":flat(obj_eval.matrix_world),
-                "world_bounds":bounds(obj_eval) if obj.type in {"MESH","CURVE","FONT","SURFACE","META","CURVES"} else None,
+                "world_bounds":bounds(obj_eval) if not has_nodes and obj.type in {"MESH","CURVE","FONT","SURFACE","META","CURVES"} else None,
                 "hide_render":obj.hide_render, "collections":sorted(c.name for c in obj.users_collection),
                 "modifiers":[{"name":m.name,"type":m.type,"viewport":m.show_viewport,"render":m.show_render} for m in obj.modifiers],
                 "materials":[s.material.name if s.material else None for s in obj.material_slots]}
@@ -106,12 +107,18 @@ def inspect_scene(names, frame, scene_name=None, layer_name=None, node_cost=Fals
             data["library_linked"] = bool(obj.library or obj.data.library or obj.override_library or obj.data.override_library)
             data["original"] = geometry(obj.data,cache,budget)
             data["evaluated"] = geometry(obj_eval.data,cache,budget)
-            if not data["evaluated"]["vertices"] and any(m.type=="NODES" and m.show_viewport for m in obj.modifiers):
-                # A geometry set can contain a volume even when its mesh has no vertices.
-                data["world_bounds"] = None
-                data["bounds_scope"] = "UNKNOWN_NON_MESH_COMPONENTS"
         if name in cost:
             data["node_cost"] = cost[name]
+        if has_nodes:
+            # Blender's mesh component is not the complete evaluated geometry set,
+            # even with nonzero vertices; generated instances may lie far outside it.
+            # An optional instance inventory does not establish their full bounds.
+            types = cost.get(name, {}).get("viewport_instance_types") or {}
+            nonmesh = ((obj.type == "MESH" and not data["evaluated"]["vertices"])
+                       or any(t != "MESH" for t in types))
+            data["world_bounds"] = None
+            data["bounds_scope"] = ("UNKNOWN_NON_MESH_COMPONENTS" if nonmesh
+                                    else "UNKNOWN_GEOMETRY_SET_COMPONENTS")
         if obj.type == "CURVES":
             data["owners"] = sorted(owners[obj.data.as_pointer()])
             data["curves_original"] = curve_fingerprint(obj.data,curve_cache,curve_budget)
