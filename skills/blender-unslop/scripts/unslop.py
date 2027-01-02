@@ -69,7 +69,7 @@ def main(argv=None):
                   "plan-isolate":plan,"isolate-mesh":isolate,"record-frame":frame_cmd,"check-frame":frame_cmd}
         result=commands[a.command](a)
         code=1 if result.get("status")=="FAIL" else 0
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError, subprocess.TimeoutExpired) as exc:
         result=report("error","BLOCKED","blender-unslop","request",{"reason":str(exc)})
         code=2
     print(finite_json(result))

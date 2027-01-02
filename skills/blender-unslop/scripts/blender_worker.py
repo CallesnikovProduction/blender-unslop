@@ -77,28 +77,45 @@ def inspect_scene(names, frame, scene_name=None, layer_name=None, node_cost=Fals
             raise ValueError("unknown view layer in selected scene")
         window.view_layer = scene.view_layers[layer_name]
     layer = bpy.context.view_layer
-    if frame is not None: scene.frame_set(frame)
-    if not names: names = sorted(o.name for o in layer.objects)
+    if frame is not None: scene.frame_set(frame, subframe=0.0)
+    by_name = {}
+    for obj in layer.objects:
+        by_name.setdefault(obj.name, []).append(obj)
+    if not names: names = sorted(by_name)
     if not names or len(names)>128: raise ValueError("select 1 through 128 scene objects")
     if len(names)!=len(set(names)): raise ValueError("duplicate object selection")
-    if any(n not in layer.objects for n in names): raise ValueError("selected object is absent from the selected view layer")
+    for name in names:
+        if name not in by_name: raise ValueError("selected object is absent from the selected view layer")
+        if len(by_name[name]) != 1: raise ValueError("ambiguous object name in selected view layer: "+name)
+    selected = {n:by_name[n][0] for n in names}
     layer.update()
     dep = bpy.context.evaluated_depsgraph_get()
     if dep.scene != scene or dep.view_layer != layer:
         raise ValueError("evaluated context does not match requested scene and view layer")
-    cost = measure_nodes(dep, (layer.objects[n] for n in names)) if node_cost else {}
+    if bpy.app.autoexec_fail:
+        raise ValueError("auto-execution was disabled and Blender reports a blocked evaluation; do not trust fallback values")
+    evaluated_ids = {ob.original.as_pointer() for ob in dep.objects}
+    for name,obj in selected.items():
+        if obj.as_pointer() not in evaluated_ids or not obj.evaluated_get(dep).is_evaluated:
+            raise ValueError("selected object is not evaluated in this view layer: "+name)
+        for datablock in (obj, obj.data, getattr(obj.data,"shape_keys",None)):
+            anim = getattr(datablock,"animation_data",None)
+            if anim and any(not fc.driver.is_valid for fc in anim.drivers):
+                raise ValueError("selected data has an invalid driver: "+name)
+    cost = measure_nodes(dep, selected.values()) if node_cost else {}
     owners = {}
     for o in bpy.data.objects:
         if o.type in {"MESH","CURVES"}: owners.setdefault(o.data.as_pointer(),[]).append(o.name)
     objects = {}; cache = {}; budget = [3000000]
     curve_cache = {}; curve_budget = [32_000_000]
     for name in sorted(names):
-        obj = scene.objects[name]
+        obj = selected[name]
         obj_eval = obj.evaluated_get(dep)
         has_nodes = any(m.type == "NODES" and m.show_viewport for m in obj.modifiers)
-        data = {"type":obj.type,"parent":obj.parent.name if obj.parent else None,
+        generates_instances = obj.instance_type != "NONE"
+        data = {"type":obj.type,"instance_type":obj.instance_type,"parent":obj.parent.name if obj.parent else None,
                 "data":obj.data.name if obj.data else None,"matrix_world":flat(obj_eval.matrix_world),
-                "world_bounds":bounds(obj_eval) if not has_nodes and obj.type in {"MESH","CURVE","FONT","SURFACE","META","CURVES"} else None,
+                "world_bounds":bounds(obj_eval) if not (has_nodes or generates_instances) and obj.type in {"MESH","CURVE","FONT","SURFACE","META","CURVES"} else None,
                 "hide_render":obj.hide_render, "collections":sorted(c.name for c in obj.users_collection),
                 "modifiers":[{"name":m.name,"type":m.type,"viewport":m.show_viewport,"render":m.show_render} for m in obj.modifiers],
                 "materials":[s.material.name if s.material else None for s in obj.material_slots]}
@@ -119,6 +136,8 @@ def inspect_scene(names, frame, scene_name=None, layer_name=None, node_cost=Fals
             data["world_bounds"] = None
             data["bounds_scope"] = ("UNKNOWN_NON_MESH_COMPONENTS" if nonmesh
                                     else "UNKNOWN_GEOMETRY_SET_COMPONENTS")
+        if generates_instances and not has_nodes:
+            data["bounds_scope"] = "UNKNOWN_INSTANCE_COMPONENTS"
         if obj.type == "CURVES":
             data["owners"] = sorted(owners[obj.data.as_pointer()])
             data["curves_original"] = curve_fingerprint(obj.data,curve_cache,curve_budget)
@@ -132,7 +151,7 @@ def inspect_scene(names, frame, scene_name=None, layer_name=None, node_cost=Fals
             pairs.append([a,b])
     r=scene.render
     return {**({"node_cost_scope":"direct-volume-v1"} if node_cost else {}),
-            "blender":bpy.app.version_string,"scene":scene.name,"view_layer":layer.name,"depsgraph_mode":dep.mode,"frame":scene.frame_current,
+            "blender":bpy.app.version_string,"scene":scene.name,"view_layer":layer.name,"depsgraph_mode":dep.mode,"frame":scene.frame_current,"subframe":scene.frame_subframe,
             "engine":r.engine,"resolution":[r.resolution_x,r.resolution_y,r.resolution_percentage],
             "camera":scene.camera.name if scene.camera else None,"scene_range":[scene.frame_start,scene.frame_end],
             "world":scene.world.name if scene.world else None,"view_transform":scene.view_settings.view_transform,

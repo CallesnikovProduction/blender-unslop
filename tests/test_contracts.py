@@ -29,7 +29,10 @@ class PublicContracts(unittest.TestCase):
         Draft202012Validator(c).validate(sample)
         report=cli("verify-case",home/"examples/ownership/case.json",allowed=(0,))[1]
         self.assertEqual(report["data"]["verdict"],"EVIDENCE_COMPLETE")
-        Draft202012Validator(json.loads((home/"schemas/contracts.json").read_text())).validate(report)
+        validator=Draft202012Validator(json.loads((home/"schemas/contracts.json").read_text()))
+        validator.validate(report)
+        self.assertFalse(validator.is_valid({**report,"data":{}}))
+        self.assertFalse(validator.is_valid({**report,"data":{**report["data"],"verdict":"REGRESSION_DETECTED"}}))
 
     @unittest.skipUnless(Draft202012Validator,"optional jsonschema unavailable")
     def test_availability_and_source_output_validate(self):

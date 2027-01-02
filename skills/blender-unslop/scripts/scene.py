@@ -91,10 +91,10 @@ def plan(args):
 
 
 def incomplete_geometry(d):
-    if "view_layer" not in d:
-        return True  # legacy report has no evaluated-layer witness
+    if "view_layer" not in d or "subframe" not in d:
+        return True  # legacy report has no complete evaluated-time witness
     for item in d["objects"].values():
-        if item.get("bounds_scope") or any(m["type"] == "NODES" and m["viewport"]
+        if "instance_type" not in item or item.get("bounds_scope") or any(m["type"] == "NODES" and m["viewport"]
                                             for m in item["modifiers"]):
             return True  # including legacy reports of a Geometry Nodes carrier
         if item["type"] == "CURVES" and any(k not in item or item[k]["unmeasured"]
@@ -110,17 +110,18 @@ def incomplete_geometry(d):
 
 
 def compare(a,b):
-    if a.get("kind")!="snapshot" or b.get("kind")!="snapshot": raise Blocked("compare requires two snapshot reports")
+    if any(r.get("kind")!="snapshot" or r.get("status") not in ("PASS","REVIEW","PARTIAL") for r in (a,b)):
+        raise Blocked("compare requires two completed or partial snapshot reports")
     x,y=a["data"],b["data"]
     for d in (x,y):
         validate_snapshot(d)
     for k in ("scene","frame","blender"):
         if k not in x or k not in y or x[k]!=y[k]: raise Blocked("incomparable snapshots: "+k)
-    if any(x.get(k) != y.get(k) for k in ("view_layer","depsgraph_mode","node_cost_scope")):
-        raise Blocked("incomparable evaluation contexts; recapture both snapshots with the same view layer and probe options")
+    if any(x.get(k) != y.get(k) for k in ("view_layer","depsgraph_mode","subframe","node_cost_scope")):
+        raise Blocked("incomparable evaluation contexts; recapture both snapshots with the same view layer, subframe and probe options")
     if set(x["objects"])!=set(y["objects"]): raise Blocked("different object sets; declare creation/deletion as a separate review")
     changes=differences({k:v for k,v in x.items() if k!="source_sha256"},{k:v for k,v in y.items() if k!="source_sha256"})
-    return report("delta","REVIEW" if changes else "PARTIAL" if incomplete_geometry(x) or incomplete_geometry(y) else "PASS","snapshot.compare",x["scene"],
+    return report("delta","REVIEW" if changes else "PARTIAL" if incomplete_geometry(x) or incomplete_geometry(y) or any(r["status"]=="PARTIAL" for r in (a,b)) else "PASS","snapshot.compare",x["scene"],
                   {"before_sha256":x["source_sha256"],"after_sha256":y["source_sha256"],"changes":changes},limits=LIMITS)
 
 
@@ -133,6 +134,8 @@ def isolate(args):
     if out.parent.resolve()!=src.parent or out.suffix.lower()!=".blend" or out.is_symlink() or out.exists():
         raise Blocked("output must be an unused .blend filename in the same directory as the source")
     before=snapshot(args,src)
+    if incomplete_geometry(before):
+        raise Blocked("instance, geometry-set or other unmeasured output requires a separately reviewed ownership plan")
     if p!=make_plan(before,p["target"]): raise Blocked("plan is stale or outside the approved operation")
     fd,tmp=tempfile.mkstemp(prefix=".unslop-candidate-",suffix=".blend",dir=src.parent); os.close(fd)
     staging=Path(tmp)
@@ -148,7 +151,7 @@ def isolate(args):
             expected["objects"][name]["owners"]=[target] if name==target else [n for n in op["owners"] if n!=target]
         expected["objects"][target]["data"]=op["new_data"]
         if differences(expected,after): raise Blocked("unexpected semantic delta; candidate not delivered")
-        delta=compare({"kind":"snapshot","data":before},{"kind":"snapshot","data":after})
+        delta=compare({"kind":"snapshot","status":"PASS","data":before},{"kind":"snapshot","status":"PASS","data":after})
         # Atomic, exclusive publication: races and existing outputs must never be overwritten.
         os.link(staging,out)
         return report("regression_verdict","PASS","blender.reopen",out.name,

@@ -21,7 +21,7 @@ Choose **one** route. The installable unit is [`skills/blender-unslop/`](skills/
      mkdir -p .agents/skills && test ! -e .agents/skills/blender-unslop && test ! -L .agents/skills/blender-unslop &&
      cp -R "$checkout/skills/blender-unslop" .agents/skills/
    ```
-   For Claude Code, use the project's `.claude/skills/` instead. You may remove the temporary checkout after inspecting it.
+   The ref here is a branch or tag, not a raw SHA; see the pinned-commit route in the installation guide. For Claude Code, use the project's `.claude/skills/` instead. You may remove the temporary checkout after inspecting it.
 
 **Prefer no installation?** Open a checkout in Cursor or another workspace-aware agent and ask it to read `skills/blender-unslop/SKILL.md` for this scene. That's explicit use, not a claim of automatic discovery.
 

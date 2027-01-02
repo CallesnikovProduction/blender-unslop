@@ -1,6 +1,6 @@
 # Image and deformation
 
-Work in an authorized copy. Keep camera, exposure, view transform and resolution fixed for each A/B; vary only the factor under test.
+Work in an authorized copy. For each A/B keep camera, exposure, view transform and resolution fixed except a deliberately tested factor; vary one causal setting at a time.
 
 ### BU-06 · Material response
 For a plastic-looking stone or lifeless skin, record the assigned face slot, active output, socket values and texture connections. Under a neutral environment, compare diffuse versus glossy response; move the key light once. A fixed bright mark points toward color data rather than a physical highlight. Correct the responsible lobe, linked map or coordinate scale on the intended material owner. Test near/far and two lights; preserve neighboring users and dynamic highlight travel. A deliberately polished surface is a negative control. Sample counts or a different HDRI alone do not establish material correctness.

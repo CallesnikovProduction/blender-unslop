@@ -21,7 +21,7 @@ Use this map to select the local tool or expert procedure that fits the reported
 
 ## Class-level route
 
-**M** = executable measurement; **E** = bounded expert test; **W** = supplied write operation. No other class is automatically repaired. In every expert row, preserve the before, discriminating, after and guard evidence; use [the case checker](acceptance.md) to test that contract.
+**M** = executable measurement; **E** = bounded expert test; **W** = supplied write operation. No other class is automatically repaired. When proposing a candidate fix, preserve before, discriminating, after and guard evidence; use [the case checker](acceptance.md) for promotion. Read-only diagnosis, including intentional nondefects, does not require a fake after-state.
 
 | IDs / route | Supported measurement, outcome and suitable control |
 |---|---|

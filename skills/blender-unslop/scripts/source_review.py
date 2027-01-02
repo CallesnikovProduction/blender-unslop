@@ -14,9 +14,11 @@ def review(path):
     source = path.read_bytes()
     try:
         tree = ast.parse(source, filename=path.name)
+        compile(tree, path.name, "exec", dont_inherit=True)  # validate context; never execute
     except SyntaxError as err:
-        return report("source_review", "FAIL", "python.ast", path.name, {"gate_A":"FAIL"},
-                      [finding("BU-17","CONFIRMED", f"line {err.lineno}", err.msg, "Fix syntax before running Blender.")])
+        return report("source_review", "FAIL", "python.ast", path.name,
+                      {"gate_A":"FAIL", "syntax_error":{"line":err.lineno, "message":err.msg}},
+                      limits=["Compilation failed; no input code was executed and no Blender defect class is implied."])
     aliases = {"bpy":"bpy"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
