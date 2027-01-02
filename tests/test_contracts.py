@@ -33,6 +33,13 @@ class PublicContracts(unittest.TestCase):
         validator.validate(report)
         self.assertFalse(validator.is_valid({**report,"data":{}}))
         self.assertFalse(validator.is_valid({**report,"data":{**report["data"],"verdict":"REGRESSION_DETECTED"}}))
+        for impossible in ({"unmet":["visual"]},{"unexpected_paths":[["obj","position"]]},
+                           {"evidence_count":"2"},{"evidence_count":0},{"stale_evidence":"before"}):
+            self.assertFalse(validator.is_valid({**report,"data":{**report["data"],**impossible}}))
+        stale={**report,"status":"FAIL","data":{"verdict":"HOLD","stale_evidence":"before"}}
+        validator.validate(stale)
+        partial={**report,"status":"PARTIAL","data":{**report["data"],"verdict":"HOLD","unmet":["visual"]}}
+        validator.validate(partial)
 
     @unittest.skipUnless(Draft202012Validator,"optional jsonschema unavailable")
     def test_availability_and_source_output_validate(self):
